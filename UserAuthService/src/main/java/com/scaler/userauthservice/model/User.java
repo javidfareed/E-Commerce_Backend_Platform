@@ -8,7 +8,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-@Table(name = "users")
+@Table(name = "users", uniqueConstraints = {@UniqueConstraint(columnNames = {"provider", "provider_user_id"})})
 public class User {
 
     @Id
@@ -22,4 +22,8 @@ public class User {
 
     @Enumerated(value = EnumType.STRING)
     private Role role;
+
+    private String provider; //google, github, apple..
+
+    private String providerUserId;
 }
