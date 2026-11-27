@@ -26,6 +26,8 @@ public interface ProductRepository extends JpaRepository<Product,UUID> {
     @EntityGraph(attributePaths = {"category"})
     List<Product> findAll();
 
+    List<Product> findAllByState(State state);
+
     //@EntityGraph(attributePaths = "category")
     @Query(value = """
         SELECT p.*
