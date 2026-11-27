@@ -17,6 +17,7 @@ import java.util.UUID;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product,UUID> {
+
     Optional<Product> findByIdAndState(UUID id, State state);
 
     Page<Product> findByPriceBetweenAndState(BigDecimal minPrice, BigDecimal maxPrice, State state, Pageable pageable);
@@ -24,4 +25,24 @@ public interface ProductRepository extends JpaRepository<Product,UUID> {
     //@Query("SELECT p from Product p LEFT JOIN FETCH p.category c")
     @EntityGraph(attributePaths = {"category"})
     List<Product> findAll();
+
+    //@EntityGraph(attributePaths = "category")
+    @Query(value = """
+        SELECT p.*
+        FROM product p
+        WHERE p.state = 'ACTIVE'
+        AND (:word IS NULL OR MATCH(p.name, p.description)
+             AGAINST(:word IN NATURAL LANGUAGE MODE))
+        AND (:maxPrice IS NULL OR p.price <= :maxPrice)
+        """,
+            countQuery = """
+        SELECT COUNT(*)
+        FROM product p
+        WHERE p.state = 'ACTIVE'
+        AND (:word IS NULL OR MATCH(p.name, p.description)
+             AGAINST(:word IN NATURAL LANGUAGE MODE))
+        AND (:maxPrice IS NULL OR p.price <= :maxPrice)
+        """,
+            nativeQuery = true)
+    Page<Product> search(State state, String word, BigDecimal maxPrice, Pageable pageable);
 }
