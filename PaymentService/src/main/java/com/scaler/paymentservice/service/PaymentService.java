@@ -46,11 +46,13 @@ public class PaymentService {
     public Result create(String userId,
                          String key,
                          CreatePaymentRequest request) {
+        //All request has pass through this, repeated payment requests return immediately here
         Optional<Payment> earlier = repo.findByUserIdAndIdempotencyKey(userId, key);
         if (earlier.isPresent()) {
             return repeat(earlier.get(), request);
         }
 
+        //The below duplication check is for new requests that reach here
         Payment payment = newPayment(userId, key, request);
         try {
             //save and insert immediately. If two requests come, two payment objects can be created, but only one will be
