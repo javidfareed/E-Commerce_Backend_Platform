@@ -42,6 +42,12 @@ public class PaymentController {
         return PaymentDto.from(service.get(jwt.getSubject(), id));
     }
 
+    // We ask the gateway what happened, and our payment follows.
+    @PostMapping("/{id}/sync")
+    public PaymentDto sync(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return PaymentDto.from(service.sync(service.get(jwt.getSubject(), id)));
+    }
+
     // The customer's browser comes back here after paying. Anyone can type this address, so it never changes a status.
     @GetMapping("/callback")
     public Map<String, String> callback(@RequestParam Map<String, String> params) {
