@@ -9,6 +9,7 @@ import com.scaler.productcatalogservice.repository.CategoryRepository;
 import com.scaler.productcatalogservice.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -63,6 +64,7 @@ public class StorageProductService implements IProductService{
 
     }
 
+    @CacheEvict(cacheNames = "product", key = "#id")
     @Override
     public boolean deleteProductById(UUID id) {
 
@@ -78,6 +80,7 @@ public class StorageProductService implements IProductService{
 
     }
 
+    @CacheEvict(cacheNames = "product", key = "#id")
     @Override
     public Product updateProduct(ProductDto productDto, UUID id) {
 
@@ -112,6 +115,7 @@ public class StorageProductService implements IProductService{
 
     }
 
+    @CacheEvict(cacheNames = "product", key = "#id")
     @Override
     public Product updateProductField(ProductDto productDto, UUID id) {
         Product product = productRepository.findByIdAndState(id,State.ACTIVE).orElse(null);

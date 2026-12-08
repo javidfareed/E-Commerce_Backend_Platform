@@ -7,6 +7,7 @@ import com.scaler.productcatalogservice.mapper.ProductMapper;
 import com.scaler.productcatalogservice.model.Product;
 import com.scaler.productcatalogservice.service.IProductService;
 import com.scaler.productcatalogservice.service.PitchService;
+import com.scaler.productcatalogservice.service.ProductReader;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,14 +30,16 @@ public class ProductController {
     private final PitchService pitchService;
     //private final IProductService supplierService;
     private final ProductMapper productMapper;
+    private final ProductReader productReader;
 
     public ProductController(IProductService productService, PitchService pitchService,
                              //@Qualifier("dummyProductService") IProductService supplierService,
-                             ProductMapper productMapper) {
+                             ProductMapper productMapper, ProductReader productReader) {
         this.productService = productService;
         this.pitchService = pitchService;
         //this.supplierService = supplierService;
         this.productMapper = productMapper;
+        this.productReader = productReader;
     }
 
     //Health check
@@ -63,12 +66,13 @@ public class ProductController {
     @GetMapping("/{id}")
     ResponseEntity<ProductDto> getProductById(@PathVariable("id") UUID id)
     {
-        Product product = productService.getProductById(id);
-        if(product ==  null)
-        {
+        ProductDto dto = productReader.read(id);
+
+        if (dto == null) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }
-        return new ResponseEntity<>(productMapper.toDto(product),HttpStatus.OK);
+
+        return new ResponseEntity<>(dto, HttpStatus.OK);
     }
 
     @GetMapping("/{id}/pitch")
