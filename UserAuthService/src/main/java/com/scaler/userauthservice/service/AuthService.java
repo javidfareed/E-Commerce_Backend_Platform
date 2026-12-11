@@ -16,6 +16,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final UserEventPublisher userEventPublisher;
 
     public User signUp(String email, String password)
     {
@@ -29,7 +30,11 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(password));
         user.setRole(Role.USER);
 
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+
+        userEventPublisher.userRegistered(savedUser);
+
+        return savedUser;
     }
 
     public String login(String email, String password) {
