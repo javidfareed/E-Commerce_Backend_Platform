@@ -8,6 +8,8 @@ import com.scaler.productcatalogservice.model.Product;
 import com.scaler.productcatalogservice.service.IProductService;
 import com.scaler.productcatalogservice.service.PitchService;
 import com.scaler.productcatalogservice.service.ProductReader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -42,6 +44,9 @@ public class ProductController {
         this.productReader = productReader;
     }
 
+    private static final Logger logger =
+            LoggerFactory.getLogger(ProductController.class);
+
     //Health check
     @GetMapping("/healthcheck")
     ResponseEntity<String> healthCheck()
@@ -53,6 +58,7 @@ public class ProductController {
     @GetMapping
     ResponseEntity<List<ProductDto>> getAllProducts()
     {
+        logger.info("Fetching all products");
         List<Product> products = productService.getAllProducts();
         List<ProductDto> productDtos = new ArrayList<>();
         for(Product product : products)

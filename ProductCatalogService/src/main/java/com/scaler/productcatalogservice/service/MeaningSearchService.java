@@ -5,6 +5,7 @@ import com.scaler.productcatalogservice.dto.MeaningHitDto;
 import com.scaler.productcatalogservice.dto.SearchRequestDto;
 import com.scaler.productcatalogservice.model.enums.State;
 import com.scaler.productcatalogservice.repository.ProductRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +24,7 @@ public class MeaningSearchService {
     private final ProductRepository productRepo;
     private final EmbeddingClient embeddingClient;
     private final SearchService searchService;
+    private final MeterRegistry meterRegistry;
 
     // The numbers of the sentence against the saved numbers of every product. The closest K come back.
     public List<MeaningHitDto> search(String text, int k) {
@@ -38,6 +40,7 @@ public class MeaningSearchService {
         } catch (RestClientException e) {
             // The numbers service is down or slow. The customer still gets an answer, from the plain search.
             log.warn("Meaning search failed ({}). Using the plain search.", e.getMessage());
+            meterRegistry.counter("search.fallback").increment();
             SearchRequestDto request = new SearchRequestDto();
             request.setQuery(text);
             request.setSize(k);

@@ -17,8 +17,10 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
+        <module name="EurekaServer" />
         <module name="NotificationService" />
         <module name="catalog-mcp" />
+        <module name="ApiGateway" />
       </profile>
       <profile name="Annotation profile for UserAuthService" enabled="true">
         <sourceOutputDir name="target/generated-sources/annotations" />
@@ -34,6 +36,8 @@
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="ApiGateway" options="-parameters" />
+      <module name="EurekaServer" options="-parameters" />
       <module name="NotificationService" options="-parameters" />
       <module name="PaymentService" options="-parameters" />
       <module name="ProductCatalogService" options="-parameters" />
