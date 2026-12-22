@@ -18,6 +18,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import com.scaler.paymentservice.gateway.GatewayEvent;
+import com.scaler.paymentservice.repository.WebhookEventStore;
 
 @Service
 public class PaymentService {
@@ -30,10 +32,18 @@ public class PaymentService {
 
     private final PaymentRepository repo;
     private final GatewayRegistry gateways;
+    private final WebhookEventStore eventStore;
 
-    public PaymentService(PaymentRepository repo, GatewayRegistry gateways) {
+    public enum EventOutcome {
+        DONE, SEEN_BEFORE, IGNORED
+    }
+
+
+    public PaymentService(PaymentRepository repo, GatewayRegistry gateways,
+                          WebhookEventStore eventStore) {
         this.repo = repo;
         this.gateways = gateways;
+        this.eventStore = eventStore;
     }
 
     public Payment get(String userId, UUID id) {
@@ -136,6 +146,29 @@ public class PaymentService {
         }
         log.info("Payment {} moved to {}", payment.getId(), payment.getStatus());
         return true;
+    }
+
+    public EventOutcome handleEvent(String gatewayName, GatewayEvent event, String rawBody) {
+
+        PaymentGateway gateway = gateways.get(gatewayName);
+        String name = gateway.name();
+
+        if (eventStore.seen(name, event.eventId())) {
+            return EventOutcome.SEEN_BEFORE;
+        }
+
+        Optional<Payment> payment = repo.findByGatewayAndGatewayReference(
+                name, event.reference());
+
+        if (payment.isEmpty()) {
+            return EventOutcome.IGNORED;
+        }
+
+        sync(payment.get());
+
+        eventStore.remember(name, event, rawBody);
+
+        return EventOutcome.DONE;
     }
 
 }

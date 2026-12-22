@@ -1,17 +1,22 @@
 package com.scaler.paymentservice.gateway;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.scaler.paymentservice.dto.WebhookPayload;
 import com.scaler.paymentservice.model.Payment;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+
+import com.scaler.paymentservice.webhook.RazorpayWebhookVerifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.json.JsonMapper;
 
 
 // Razorpay payment link: POST /v1/payment_links, with the key id and the secret as the login.
@@ -34,17 +39,22 @@ public class RazorpayGateway implements PaymentGateway {
     private final boolean hasKeys;
     private final long expiryMinutes;
     private final String callbackUrl;
+    private final RazorpayWebhookVerifier verifier;
+    private final JsonMapper jsonMapper;
 
     public RazorpayGateway(RestClient.Builder builder,
                            @Value("${razorpay.base-url}") String baseUrl,
                            @Value("${razorpay.key-id}") String keyId,
                            @Value("${razorpay.key-secret}") String keySecret,
                            @Value("${payment.link-expiry-minutes}") long expiryMinutes,
-                           @Value("${payment.callback-url}") String callbackUrl) {
+                           @Value("${payment.callback-url}") String callbackUrl,RazorpayWebhookVerifier verifier,
+                           JsonMapper jsonMapper) {
         this.restClient = builder.baseUrl(baseUrl).defaultHeaders(h -> h.setBasicAuth(keyId, keySecret)).build();
         this.hasKeys = !keyId.isBlank() && !keySecret.isBlank();
         this.expiryMinutes = expiryMinutes;
         this.callbackUrl = callbackUrl;
+        this.verifier = verifier;
+        this.jsonMapper = jsonMapper;
     }
 
     @Override
@@ -110,6 +120,36 @@ public class RazorpayGateway implements PaymentGateway {
             case "cancelled" -> GatewayStatus.CANCELLED;
             default -> GatewayStatus.OPEN;
         };
+    }
+
+    @Override
+    public GatewayEvent parseEvent(String rawBody, HttpHeaders headers) {
+
+        String signature = headers.getFirst("X-Razorpay-Signature");
+
+        if (signature == null || !verifier.matches(rawBody, signature)) {
+            throw new InvalidWebhookException("Bad signature");
+        }
+
+        String eventId = headers.getFirst("x-razorpay-event-id");
+
+        if (eventId == null || eventId.isBlank()) {
+            throw new InvalidWebhookException("Missing Razorpay event ID");
+        }
+
+        WebhookPayload payload;
+
+        try {
+            payload = jsonMapper.readValue(rawBody, WebhookPayload.class);
+        } catch (Exception e) {
+            return null;
+        }
+
+        if (payload == null || payload.linkId() == null) {
+            return null;
+        }
+
+        return new GatewayEvent(eventId, payload.event(), payload.linkId());
     }
 
 }

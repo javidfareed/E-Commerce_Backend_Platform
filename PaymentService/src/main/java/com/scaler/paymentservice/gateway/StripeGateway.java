@@ -2,6 +2,7 @@ package com.scaler.paymentservice.gateway;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.scaler.paymentservice.model.Payment;
+import com.scaler.paymentservice.webhook.StripeWebhookVerifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -14,6 +15,11 @@ import org.springframework.web.client.RestClientResponseException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.function.Supplier;
+
+import org.springframework.http.HttpHeaders;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import java.util.Set;
 
 // Stripe Checkout Session: POST /v1/checkout/sessions. The login is the secret key (and an empty password).
 // The body is NOT json: it is a form, like  line_items[0][quantity]=1
@@ -31,16 +37,28 @@ public class StripeGateway implements PaymentGateway {
     private final boolean hasKey;
     private final long expiryMinutes;
     private final String callbackUrl;
+    private final StripeWebhookVerifier verifier;
+    private final JsonMapper jsonMapper;
+
+    private static final Set<String> OUR_EVENTS = Set.of(
+            "checkout.session.completed",
+            "checkout.session.expired",
+            "checkout.session.async_payment_succeeded",
+            "checkout.session.async_payment_failed"
+    );
 
     public StripeGateway(RestClient.Builder builder,
                          @Value("${stripe.base-url}") String baseUrl,
                          @Value("${stripe.secret-key}") String secretKey,
                          @Value("${stripe.session-expiry-minutes}") long expiryMinutes,
-                         @Value("${payment.callback-url}") String callbackUrl) {
+                         @Value("${payment.callback-url}") String callbackUrl,StripeWebhookVerifier verifier,
+                         JsonMapper jsonMapper) {
         this.restClient = builder.baseUrl(baseUrl).defaultHeaders(h -> h.setBasicAuth(secretKey, "")).build();
         this.hasKey = !secretKey.isBlank();
         this.expiryMinutes = expiryMinutes;
         this.callbackUrl = callbackUrl;
+        this.verifier = verifier;
+        this.jsonMapper = jsonMapper;
     }
 
     @Override
@@ -116,5 +134,35 @@ public class StripeGateway implements PaymentGateway {
         };
     }
 
+    @Override
+    public GatewayEvent parseEvent(String rawBody, HttpHeaders headers) {
+
+        String signature = headers.getFirst("Stripe-Signature");
+
+        if (!verifier.matches(rawBody, signature, Instant.now())) {
+            throw new InvalidWebhookException("Bad signature");
+        }
+
+        try {
+            JsonNode event = jsonMapper.readTree(rawBody);
+
+            String eventId = event.path("id").asText(null);
+            String type = event.path("type").asText(null);
+            String sessionId = event.path("data")
+                    .path("object")
+                    .path("id")
+                    .asText(null);
+
+            if (eventId == null || type == null || sessionId == null
+                    || !OUR_EVENTS.contains(type)) {
+                return null;
+            }
+
+            return new GatewayEvent(eventId, type, sessionId);
+
+        } catch (Exception e) {
+            return null;
+        }
+    }
 }
 

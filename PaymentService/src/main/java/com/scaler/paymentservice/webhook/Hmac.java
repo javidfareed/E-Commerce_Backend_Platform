@@ -1,0 +1,27 @@
+package com.scaler.paymentservice.webhook;
+
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.util.HexFormat;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+final class Hmac {
+
+    private Hmac() {
+    }
+
+    static String hex(byte[] secret, String message) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret, "HmacSHA256"));
+
+            return HexFormat.of().formatHex(
+                    mac.doFinal(message.getBytes(StandardCharsets.UTF_8))
+            );
+
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

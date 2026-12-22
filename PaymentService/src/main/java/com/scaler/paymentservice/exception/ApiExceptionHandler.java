@@ -3,6 +3,7 @@ package com.scaler.paymentservice.exception;
 import com.scaler.paymentservice.gateway.GatewayException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -23,6 +24,16 @@ public class ApiExceptionHandler {
     public ProblemDetail illegalMove(IllegalStateException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
         problem.setTitle("Not allowed for this payment");
+        return problem;
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ProblemDetail optimisticLockConflict(ObjectOptimisticLockingFailureException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT,
+                "Payment was updated by another request. Please retry."
+        );
+        problem.setTitle("Concurrent payment update");
         return problem;
     }
 }
