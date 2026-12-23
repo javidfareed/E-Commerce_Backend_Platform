@@ -12,6 +12,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import com.scaler.paymentservice.dto.RefundDto;
+import com.scaler.paymentservice.dto.RefundRequest;
+import com.scaler.paymentservice.model.Refund;
+import com.scaler.paymentservice.service.RefundService;
+import java.util.List;
 
 import java.util.Map;
 import java.util.UUID;
@@ -23,9 +28,11 @@ public class PaymentController {
     private static final Logger log = LoggerFactory.getLogger(PaymentController.class);
 
     private final PaymentService service;
+    private final RefundService refundService;
 
-    public PaymentController(PaymentService service) {
+    public PaymentController(PaymentService service, RefundService refundService) {
         this.service = service;
+        this.refundService = refundService;
     }
 
     @PostMapping
@@ -53,6 +60,29 @@ public class PaymentController {
     public Map<String, String> callback(@RequestParam Map<String, String> params) {
         log.info("The browser came back from the gateway with {}. Not trusted.", params);
         return Map.of("message", "Thank you. We are checking your payment. Ask GET /payments/{id} for the status.");
+    }
+
+    @PostMapping("/{id}/refunds")
+    public ResponseEntity<RefundDto> refund(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @RequestHeader("Idempotency-Key") @Size(min = 1, max = 100) String key,
+            @Valid @RequestBody RefundRequest request) {
+
+        Refund refund = refundService.create(jwt.getSubject(), id, key, request);
+
+        return ResponseEntity.ok(RefundDto.from(refund));
+    }
+
+    @GetMapping("/{id}/refunds")
+    public List<RefundDto> getRefunds(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id) {
+
+        return refundService.getRefunds(jwt.getSubject(), id)
+                .stream()
+                .map(RefundDto::from)
+                .toList();
     }
 }
 

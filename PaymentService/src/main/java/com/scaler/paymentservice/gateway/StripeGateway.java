@@ -20,6 +20,7 @@ import org.springframework.http.HttpHeaders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import java.util.Set;
+import com.scaler.paymentservice.model.RefundStatus;
 
 // Stripe Checkout Session: POST /v1/checkout/sessions. The login is the secret key (and an empty password).
 // The body is NOT json: it is a form, like  line_items[0][quantity]=1
@@ -31,6 +32,9 @@ public class StripeGateway implements PaymentGateway {
                            @JsonProperty("payment_status") String paymentStatus,
                            @JsonProperty("amount_total") Long amountTotal, String currency,
                            @JsonProperty("payment_intent") String paymentIntent) {
+    }
+
+    private record StripeRefund(String id, String status) {
     }
 
     private final RestClient restClient;
@@ -163,6 +167,32 @@ public class StripeGateway implements PaymentGateway {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    @Override
+    public GatewayRefund refund(Payment payment, long amount, String refundKey) {
+
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("payment_intent", payment.getGatewayPaymentId());
+        form.add("amount", String.valueOf(amount));
+
+        StripeRefund refund = call(() ->
+                restClient.post()
+                        .uri("/v1/refunds")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .header("Idempotency-Key", refundKey)
+                        .body(form)
+                        .retrieve()
+                        .body(StripeRefund.class)
+        );
+
+        RefundStatus status = switch (refund.status()) {
+            case "succeeded" -> RefundStatus.PROCESSED;
+            case "failed", "canceled" -> RefundStatus.FAILED;
+            default -> RefundStatus.PENDING;
+        };
+
+        return new GatewayRefund(refund.id(), status);
     }
 }
 

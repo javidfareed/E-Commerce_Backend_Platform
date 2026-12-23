@@ -17,6 +17,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.json.JsonMapper;
+import com.scaler.paymentservice.model.RefundStatus;
 
 
 // Razorpay payment link: POST /v1/payment_links, with the key id and the secret as the login.
@@ -35,12 +36,16 @@ public class RazorpayGateway implements PaymentGateway {
     private record LinkPayment(@JsonProperty("payment_id") String paymentId, String status) {
     }
 
+    private record RazorpayRefund(String id, String status) {
+    }
+
     private final RestClient restClient;
     private final boolean hasKeys;
     private final long expiryMinutes;
     private final String callbackUrl;
     private final RazorpayWebhookVerifier verifier;
     private final JsonMapper jsonMapper;
+
 
     public RazorpayGateway(RestClient.Builder builder,
                            @Value("${razorpay.base-url}") String baseUrl,
@@ -150,6 +155,30 @@ public class RazorpayGateway implements PaymentGateway {
         }
 
         return new GatewayEvent(eventId, payload.event(), payload.linkId());
+    }
+
+    @Override
+    public GatewayRefund refund(Payment payment, long amount, String refundKey) {
+
+        RazorpayRefund refund = call(() ->
+                restClient.post()
+                        .uri("/v1/payments/{paymentId}/refund",
+                                payment.getGatewayPaymentId())
+                        .body(Map.of(
+                                "amount", amount,
+                                "receipt", refundKey
+                        ))
+                        .retrieve()
+                        .body(RazorpayRefund.class)
+        );
+
+        RefundStatus status = switch (refund.status()) {
+            case "processed" -> RefundStatus.PROCESSED;
+            case "failed" -> RefundStatus.FAILED;
+            default -> RefundStatus.PENDING;
+        };
+
+        return new GatewayRefund(refund.id(), status);
     }
 
 }

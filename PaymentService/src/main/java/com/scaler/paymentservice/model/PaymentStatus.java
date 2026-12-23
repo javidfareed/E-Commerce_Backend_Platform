@@ -2,7 +2,7 @@ package com.scaler.paymentservice.model;
 
 public enum PaymentStatus {
 
-    CREATED, PENDING, PAID, EXPIRED, CANCELLED, FAILED;
+    CREATED, PENDING, PAID, PARTIALLY_REFUNDED, REFUNDED, EXPIRED, CANCELLED, FAILED;
 
     //Important distinction:
     //- this represents the enum constant on which the method was called.
@@ -11,7 +11,9 @@ public enum PaymentStatus {
         return switch (this) {
             case CREATED -> next == PENDING || next == FAILED;
             case PENDING -> next == PAID || next == EXPIRED || next == CANCELLED;
-            default -> false; // PAID, EXPIRED, CANCELLED and FAILED are final
+            case PAID -> next == PARTIALLY_REFUNDED || next == REFUNDED;
+            case PARTIALLY_REFUNDED -> next == REFUNDED;
+            default -> false;
         };
     }
 }

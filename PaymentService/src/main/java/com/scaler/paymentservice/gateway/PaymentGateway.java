@@ -12,4 +12,6 @@ public interface PaymentGateway {
     GatewayState fetchState(Payment payment);
 
     GatewayEvent parseEvent(String rawBody, HttpHeaders headers);
+
+    GatewayRefund refund(Payment payment, long amount, String refundKey);
 }
