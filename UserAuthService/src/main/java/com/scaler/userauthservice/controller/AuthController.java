@@ -67,9 +67,9 @@ public class AuthController {
         try {
             Claims claims = jwtService.parseToken(header.substring("Bearer ".length()));
             UserDto userDto = new UserDto();
-            userDto.setEmail(claims.getSubject());
+            userDto.setEmail(claims.get("email", String.class));
+            userDto.setId(Long.parseLong(claims.getSubject()));
             userDto.setRole(Role.valueOf(claims.get("role", String.class)));
-            userDto.setId(Long.parseLong(claims.get("userId", String.class)));
 
             return new ResponseEntity<>(userDto,HttpStatus.OK);
         }

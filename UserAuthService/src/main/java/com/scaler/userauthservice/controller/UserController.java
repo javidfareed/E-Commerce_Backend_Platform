@@ -23,7 +23,7 @@ public class UserController {
     @GetMapping("/me")
     public ResponseEntity<UserDto> me(Authentication authentication)
     {
-        Optional<User> optionalUser = userRepository.findByEmail(authentication.getName());
+        Optional<User> optionalUser = userRepository.findById(Long.parseLong(authentication.getName()));
         if (optionalUser.isEmpty()) {
             return new ResponseEntity<>(HttpStatus.NOT_FOUND);
         }

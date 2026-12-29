@@ -66,6 +66,7 @@ public class JwtService {
                 .header().keyId(keyId).and()
                 .subject(String.valueOf(user.getId()))
                 .claim("role", user.getRole().name())
+                .claim("email", user.getEmail())
                 .issuer("userauthservice")
                 .audience().add(audience).and()
                 .issuedAt(now)

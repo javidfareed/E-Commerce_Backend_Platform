@@ -2,6 +2,7 @@ package com.scaler.productcatalogservice.service;
 
 import com.scaler.productcatalogservice.dto.ProductDto;
 import com.scaler.productcatalogservice.mapper.ProductMapper;
+import com.scaler.productcatalogservice.model.Product;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
@@ -22,10 +23,16 @@ public class ProductReader {
         this.productMapper = productMapper;
     }
 
+
     @Cacheable(cacheNames = "product", key = "#id")
     public ProductDto read(UUID id) {
-        return productMapper.toDto(
-                productService.getProductById(id)
-        );
+        Product product = productService.getProductById(id);
+
+        if (product == null) {
+            return null;
+        }
+
+        return productMapper.toDto(product);
     }
+
 }
