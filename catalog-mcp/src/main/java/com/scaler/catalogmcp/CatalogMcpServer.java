@@ -68,9 +68,9 @@ public class CatalogMcpServer {
 
         McpSchema.Tool getProduct = McpSchema.Tool.builder()
                 .name("get_product")
-                .description("Get one ShopNest product by its numeric id: name, description, price (in dollars) and category.")
+                .description("Get one ShopNest product by its UUID: name, description, price (in dollars) and category.")
                 .inputSchema(Map.of("type", "object",
-                        "properties", Map.of("id", Map.of("type", "integer", "description", "Product id, 1 or higher")),
+                        "properties", Map.of("id", Map.of("type", "string", "description", "Product UUID")),
                         "required", List.of("id")))
                 .build();
 
@@ -80,7 +80,7 @@ public class CatalogMcpServer {
                 .immediateExecution(true) // answer one call at a time: parallel calls lost replies in our test
                 .capabilities(McpSchema.ServerCapabilities.builder().tools(true).build())
                 // for each card: the code that runs when the model uses it
-                .toolCall(listCategories, (exchange, request) -> reply(() -> get("/categories")))
+                .toolCall(listCategories, (exchange, request) -> reply(() -> listCategories()))
                 .toolCall(searchProducts, (exchange, request) -> reply(() -> searchCatalog(request.arguments())))
                 .toolCall(getProduct, (exchange, request) -> reply(() -> findProduct(request.arguments())))
                 .build();
@@ -102,7 +102,7 @@ public class CatalogMcpServer {
         long total = result.path("page").path("totalElements").asLong();
         StringBuilder out = new StringBuilder(total + " products match. Page " + page + " (counting from 0):\n");
         for (JsonNode p : result.path("content")) {
-            long id = p.path("id").asLong();
+            String id = p.path("id").asString();
             String name = p.path("name").asString();
             String price = p.path("price").asString();
             String category = p.path("category").path("name").asString();
@@ -111,9 +111,33 @@ public class CatalogMcpServer {
         return out.toString();
     }
 
+    private static String listCategories() throws Exception {
+
+        JsonNode products = JSON.readTree(get("/products"));
+
+        Map<String, Integer> categories = new java.util.TreeMap<>();
+
+        for (JsonNode product : products) {
+
+            String category = product.path("category").path("name").asString();
+
+            if (!category.isBlank()) {
+                categories.merge(category, 1, Integer::sum);
+            }
+        }
+
+        StringBuilder out = new StringBuilder("ShopNest product categories:\n");
+
+        categories.forEach((name, count) ->
+                out.append(name).append(" | ")
+                        .append(count).append(" products\n"));
+
+        return out.toString();
+    }
+
     // The code behind the "get_product" card
     private static String findProduct(Map<String, Object> input) throws Exception {
-        long id = Long.parseLong(input.get("id").toString());
+        String id = input.get("id").toString();
         return get("/products/" + id);
     }
 
